@@ -1,0 +1,26 @@
+from src.views import get_greeting_by_time
+from src.utils import read_xlsx, get_last_digits, filtered_df_to_period, parse_datetime, get_total_spent
+
+if __name__ == "__main__":
+    # Тестовые вызовы
+
+# Введите текущую дату в формате YYYY-MM-DD HH:MM:SS
+# диапазон для анализа - с начала месяца до текущей даты
+
+    xls, data_xls = read_xlsx("data/operations.xlsx")
+    # print(type(xls))
+    # print(type(data_xls))
+    # print(data_xls)
+    # print(xls.head())
+    start_date, end_date = parse_datetime("26.01.2021 08:30:00")
+    print(start_date, end_date)
+    filtered_df = filtered_df_to_period(xls, start_date, end_date)
+    print(filtered_df)
+    cards = get_last_digits(filtered_df)
+    # print(type(cards))
+    print(cards)
+    total_spent = get_total_spent(filtered_df)
+    print(total_spent)
+
+
+
