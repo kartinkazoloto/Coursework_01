@@ -27,13 +27,15 @@ def read_xlsx(path_file):
     # df = pd.read_excel(path_file, na_values=["пусто", ""])
     df = pd.read_excel(path_file)
     # df_replaced = df.replace({np.nan: 'пусто'})
-    df_replaced = df.replace({np.nan: ''})
-    data_dict = df_replaced.to_dict(orient='list') # словарь списков (по столбцам)
-    return df_replaced, data_dict # возвращает датафрейм и словарь
+    # df_replaced = df.replace({np.nan: ''})
+    data_dict = df.to_dict(orient='list') # словарь списков (по столбцам)
+    return df, data_dict # возвращает датафрейм и словарь
 
 
 def filtered_df_to_period(df, start_date, end_date):
     """Фильтр датафрейма по диапазону дат"""
+    start_date = pd.to_datetime(start_date, dayfirst=True)
+    end_date = pd.to_datetime(end_date, dayfirst=True)
     df['Дата операции'] = pd.to_datetime(df['Дата операции'], dayfirst=True, errors='coerce')
 
     filtered_df= df.loc[(df['Дата операции'] >= start_date) & (df['Дата операции'] <= end_date)]
@@ -55,5 +57,23 @@ def get_last_digits(df):
 
 def get_total_spent(filtered_df):
     """Сумма операций по карте за период"""
-    # total_spent_card = []
-    return filtered_df.groupby("Номер карты")["Сумма операции"].sum()
+    filtered_df = filtered_df[filtered_df["Статус"].str.lower() != "failed"].copy()
+    filtered_df = filtered_df.dropna(subset=['Номер карты'])
+    filtered_df["Номер карты"] = filtered_df["Номер карты"].str.replace("*", "", regex=False).map(str)
+    filtered_df["Сумма операции с округлением"] = filtered_df["Сумма операции с округлением"].map(float).fillna(0.00)
+    filtered_df["Кэшбэк"] = filtered_df["Кэшбэк"].map(float).fillna(0.00)
+    grouped = filtered_df.groupby("Номер карты").agg(
+        {
+        "Сумма операции с округлением": "sum",
+        "Кэшбэк": "sum"
+    }
+    ).round(2).rename(columns={
+        "Сумма операции с округлением": "total_spent",
+        "Кэшбэк": "cashback"
+    }).reset_index()
+    grouped.rename(columns={"Номер карты": "last_digits"}, inplace=True)
+    result = grouped.to_dict("records")
+    return result
+
+
+
