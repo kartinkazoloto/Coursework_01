@@ -1,15 +1,17 @@
 import json
-#API
+import os
+# API
 from datetime import datetime
 from time import strptime
-from typing import Tuple
 
 import numpy as np
 # import logging
 import pandas as pd
 
+PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
 
-def parse_datetime(input_str: str| datetime) -> tuple[str, str]:
+
+def parse_datetime(input_str: str | datetime) -> tuple[str, str]:
     try:
         if isinstance(input_str, datetime):
             dt = input_str
@@ -28,8 +30,8 @@ def read_xlsx(path_file):
     df = pd.read_excel(path_file)
     # df_replaced = df.replace({np.nan: 'пусто'})
     # df_replaced = df.replace({np.nan: ''})
-    data_dict = df.to_dict(orient='list') # словарь списков (по столбцам)
-    return df, data_dict # возвращает датафрейм и словарь
+    data_dict = df.to_dict(orient='list')  # словарь списков (по столбцам)
+    return df, data_dict  # возвращает датафрейм и словарь
 
 
 def filtered_df_to_period(df, start_date, end_date):
@@ -38,21 +40,14 @@ def filtered_df_to_period(df, start_date, end_date):
     end_date = pd.to_datetime(end_date, dayfirst=True)
     df['Дата операции'] = pd.to_datetime(df['Дата операции'], dayfirst=True, errors='coerce')
 
-    filtered_df= df.loc[(df['Дата операции'] >= start_date) & (df['Дата операции'] <= end_date)]
+    filtered_df = df.loc[(df['Дата операции'] >= start_date) & (df['Дата операции'] <= end_date)]
     return filtered_df
 
 
 def get_last_digits(df):
-    """Получение списка уникальных номеров карт с удалением *"""
+    """Получение списка уникальных номеров карт"""
     cards = list(set(df.loc[:, "Номер карты"]))
-    # for c in cards:
-    #     c = c.replace("*", "")
-    #     filtered_cards = c.append()
     return cards
-    # cleaned_cards = df['Номер карты'].str.replace('*', '', regex=False).unique()
-    # cleaned_cards.tolist()
-    # # cleaned_cards.remove("пусто")
-    # return cleaned_cards
 
 
 def get_total_spent(filtered_df):
@@ -64,9 +59,9 @@ def get_total_spent(filtered_df):
     filtered_df["Кэшбэк"] = filtered_df["Кэшбэк"].map(float).fillna(0.00)
     grouped = filtered_df.groupby("Номер карты").agg(
         {
-        "Сумма операции с округлением": "sum",
-        "Кэшбэк": "sum"
-    }
+            "Сумма операции с округлением": "sum",
+            "Кэшбэк": "sum"
+        }
     ).round(2).rename(columns={
         "Сумма операции с округлением": "total_spent",
         "Кэшбэк": "cashback"
@@ -76,4 +71,38 @@ def get_total_spent(filtered_df):
     return result
 
 
+def get_top_5_transactions(filtered_df):
+    """Топ-5 транзакций по сумме платежа"""
+    # отфильтрованный по дате, сортировка по убыванию суммы, вывод списка словарей с данными по транзакциям
+    top_5 = filtered_df.sort_values(by='Сумма операции с округлением', ascending=False).head(5)
+    result = []
+    for _, row in top_5.iterrows():
+        result.append({
+            "date": row['Дата операции'].strftime('%d.%m.%Y'),  # формат ДД.ММ.ГГГГ
+            "amount": round(float(row['Сумма операции с округлением']), 2),
+            "category": str(row['Категория']) if pd.notna(row['Категория']) else "",
+            "description": str(row['Описание']) if pd.notna(row['Описание']) else ""
+        })
+    return result
 
+
+if __name__ == '__main__':
+    xls, data_dict = read_xlsx(PATH_TO_FILE)
+    # print(type(xls))
+    # print(type(data_xls))
+    # print(data_xls)
+    print(xls.head())
+    start_date, end_date = parse_datetime("30.10.2021 08:30:00")
+    print(f'start {start_date}, end {end_date}')
+    filtered_df = filtered_df_to_period(xls, start_date, end_date)
+    print(filtered_df)
+    cards = get_last_digits(filtered_df)
+    # print(type(cards))
+    print(cards)
+    total_spent = get_total_spent(filtered_df)
+    print(total_spent)
+    # print(filtered_df["Номер карты"].dtype)  # Должен быть object (строки)
+    # print(filtered_df["Номер карты"].head())  # Убедитесь, что звёздочки исчезли
+    # print(filtered_df["Номер карты"].isna().sum())
+    top_5 = get_top_5_transactions(filtered_df)
+    print(top_5)

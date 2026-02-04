@@ -1,5 +1,10 @@
+import os
 from src.views import get_greeting_by_time
 from src.utils import read_xlsx, get_last_digits, filtered_df_to_period, parse_datetime, get_total_spent
+
+# BASE_DIR = os.path.dirname(__file__)
+# PATH_TO_FILE = BASE_DIR + "/data/operations.xlsx"
+
 
 if __name__ == "__main__":
     # Тестовые вызовы

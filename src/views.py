@@ -26,5 +26,10 @@ def get_greeting_by_time(input_time: str) -> str:
         raise ValueError(f"Неверный формат даты и времени: {input_time}. Ожидается 'YYYY-MM-DD HH:MM:SS'.") from e
 
 
-# xls = read_xlsx("data/operations.xlsx")
+# 1. Приветствие
+# 2. по каждой карте xls = read_xlsx("data/operations.xlsx") -> df, data_dict
+# filtered_df_to_period(df, start_date, end_date) -> filtered_df
+# get_total_spent(filtered_df) -> result
+# 3. Топ-5
+
 
