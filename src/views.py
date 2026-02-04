@@ -29,7 +29,8 @@ def get_greeting_by_time(input_time: str) -> str:
 # 1. Приветствие
 # 2. по каждой карте xls = read_xlsx("data/operations.xlsx") -> df, data_dict
 # filtered_df_to_period(df, start_date, end_date) -> filtered_df
-# get_total_spent(filtered_df) -> result
-# 3. Топ-5
+# get_total_spent(filtered_df) -> result {"cards": result}
+# 3. Топ-5 get_top_5_transactions(filtered_df) -> result {"top_transactions": result}
+# 4. курс валют get_currency(end_date)-> {"currency_rates": currency_rates}
 
 

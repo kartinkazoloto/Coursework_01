@@ -7,7 +7,11 @@ from time import strptime
 import numpy as np
 # import logging
 import pandas as pd
+import requests
+from dotenv import load_dotenv
 
+load_dotenv("../.env")
+API_KEY = os.getenv("API_KEY")
 PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
 
 
@@ -86,6 +90,39 @@ def get_top_5_transactions(filtered_df):
     return result
 
 
+def get_currency(end_date):
+    currency_code = ["USD", "EUR"]
+    symbols = ",".join(currency_code)
+    url = f"https://api.apilayer.com/exchangerates_data/latest?symbols={symbols}&base=RUB"
+    headers = {"apikey": API_KEY}
+    try:
+        response = requests.get(url, headers=headers)
+        response.raise_for_status()  # Проверяет HTTP‑статус (4xx, 5xx)
+        data = response.json()
+        if not data.get("success"):
+            raise ValueError(f"API вернул ошибку: {data.get('error', 'unknown')}")
+        rates = data["rates"]  # Например: {"USD": 0.013115, "EUR": 0.011107}
+        currency_rates = []
+        for currency, rate in rates.items():
+            # Обратный курс: 1 единица валюты = X RUB
+            # Например, если 1 RUB = 0.013115 USD → 1 USD = 1 / 0.013115 ≈ 76.25 RUB
+            rub_per_unit = round(1 / rate, 2)
+            currency_rates.append({
+                "currency": currency,
+                "rate": rub_per_unit
+            })
+
+        return currency_rates
+
+    except requests.exceptions.RequestException as e:
+        print(f"Ошибка запроса к API: {e}")
+        return {"currency_rates": []}
+
+    except (KeyError, ValueError, ZeroDivisionError) as e:
+        print(f"Ошибка обработки данных: {e}")
+        return {"currency_rates": []}
+
+
 if __name__ == '__main__':
     xls, data_dict = read_xlsx(PATH_TO_FILE)
     # print(type(xls))
@@ -106,3 +143,5 @@ if __name__ == '__main__':
     # print(filtered_df["Номер карты"].isna().sum())
     top_5 = get_top_5_transactions(filtered_df)
     print(top_5)
+    currency_rates = get_currency(end_date)
+    print(currency_rates)
