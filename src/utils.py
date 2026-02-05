@@ -1,6 +1,6 @@
 import json
 import os
-# API
+from asyncio import timeout
 from datetime import datetime
 from time import strptime
 
@@ -12,7 +12,25 @@ from dotenv import load_dotenv
 
 load_dotenv("../.env")
 API_KEY = os.getenv("API_KEY")
-PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
+API_KEY_stocks = os.getenv("API_KEY_stocks")
+
+
+def get_greeting_by_time(input_time: str) -> str:
+    """Приветствие"""
+    try:
+        dt = datetime.strptime(input_time, "%Y-%m-%d %H:%M:%S")
+        hour = dt.hour
+        if 5 <= hour < 12:
+            greeting = "Доброе утро"
+        elif 12 <= hour < 17:
+            greeting = "Добрый день"
+        elif 17 <= hour < 23:
+            greeting = "Добрый вечер"
+        else:
+            greeting = "Доброй ночи"
+        return greeting
+    except ValueError as e:
+        raise ValueError(f"Неверный формат даты и времени: {input_time}. Ожидается 'YYYY-MM-DD HH:MM:SS'.") from e
 
 
 def parse_datetime(input_str: str | datetime) -> tuple[str, str]:
@@ -20,7 +38,7 @@ def parse_datetime(input_str: str | datetime) -> tuple[str, str]:
         if isinstance(input_str, datetime):
             dt = input_str
         else:
-            dt = datetime.strptime(input_str, "%d.%m.%Y %H:%M:%S")
+            dt = datetime.strptime(input_str, "%Y-%m-%d %H:%M:%S")
         end_date = dt.strftime("%d.%m.%Y %H:%M:%S")
         start_date = f"01.{dt.month:02d}.{dt.year} 00:00:00"
         return start_date, end_date
@@ -28,17 +46,13 @@ def parse_datetime(input_str: str | datetime) -> tuple[str, str]:
         raise ValueError(f"Неверный формат даты и времени: {input_str}. Ожидается 'YYYY-MM-DD HH:MM:SS'.") from e
 
 
-def read_xlsx(path_file):
+def read_xlsx(path_file: str) -> pd.DataFrame:
     """Чтение файла excel"""
-    # df = pd.read_excel(path_file, na_values=["пусто", ""])
     df = pd.read_excel(path_file)
-    # df_replaced = df.replace({np.nan: 'пусто'})
-    # df_replaced = df.replace({np.nan: ''})
-    data_dict = df.to_dict(orient='list')  # словарь списков (по столбцам)
-    return df, data_dict  # возвращает датафрейм и словарь
+    return df
 
 
-def filtered_df_to_period(df, start_date, end_date):
+def filtered_df_to_period(df: pd.DataFrame, start_date: str, end_date: str) -> pd.DataFrame:
     """Фильтр датафрейма по диапазону дат"""
     start_date = pd.to_datetime(start_date, dayfirst=True)
     end_date = pd.to_datetime(end_date, dayfirst=True)
@@ -54,7 +68,7 @@ def get_last_digits(df):
     return cards
 
 
-def get_total_spent(filtered_df):
+def get_total_spent(filtered_df: pd.DataFrame) -> list[dict]:
     """Сумма операций по карте за период"""
     filtered_df = filtered_df[filtered_df["Статус"].str.lower() != "failed"].copy()
     filtered_df = filtered_df.dropna(subset=['Номер карты'])
@@ -68,14 +82,13 @@ def get_total_spent(filtered_df):
         }
     ).round(2).rename(columns={
         "Сумма операции с округлением": "total_spent",
-        "Кэшбэк": "cashback"
-    }).reset_index()
-    grouped.rename(columns={"Номер карты": "last_digits"}, inplace=True)
-    result = grouped.to_dict("records")
-    return result
+        "Кэшбэк": "cashback",
+        "Номер карты": "last_digits"
+    })
+    return grouped.to_dict("records")
 
 
-def get_top_5_transactions(filtered_df):
+def get_top_5_transactions(filtered_df: pd.DataFrame) -> list[dict]:
     """Топ-5 транзакций по сумме платежа"""
     # отфильтрованный по дате, сортировка по убыванию суммы, вывод списка словарей с данными по транзакциям
     top_5 = filtered_df.sort_values(by='Сумма операции с округлением', ascending=False).head(5)
@@ -90,14 +103,17 @@ def get_top_5_transactions(filtered_df):
     return result
 
 
-def get_currency(end_date):
-    currency_code = ["USD", "EUR"]
+def get_currency(end_date:str) -> dict:
+    """Получение курса валют"""
+    with open('../user_settings.json', 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    currency_code = data["user_currencies"]
     symbols = ",".join(currency_code)
     url = f"https://api.apilayer.com/exchangerates_data/latest?symbols={symbols}&base=RUB"
     headers = {"apikey": API_KEY}
     try:
         response = requests.get(url, headers=headers)
-        response.raise_for_status()  # Проверяет HTTP‑статус (4xx, 5xx)
+        response.raise_for_status()
         data = response.json()
         if not data.get("success"):
             raise ValueError(f"API вернул ошибку: {data.get('error', 'unknown')}")
@@ -123,25 +139,46 @@ def get_currency(end_date):
         return {"currency_rates": []}
 
 
-if __name__ == '__main__':
-    xls, data_dict = read_xlsx(PATH_TO_FILE)
-    # print(type(xls))
-    # print(type(data_xls))
-    # print(data_xls)
-    print(xls.head())
-    start_date, end_date = parse_datetime("30.10.2021 08:30:00")
-    print(f'start {start_date}, end {end_date}')
-    filtered_df = filtered_df_to_period(xls, start_date, end_date)
-    print(filtered_df)
-    cards = get_last_digits(filtered_df)
-    # print(type(cards))
-    print(cards)
-    total_spent = get_total_spent(filtered_df)
-    print(total_spent)
-    # print(filtered_df["Номер карты"].dtype)  # Должен быть object (строки)
-    # print(filtered_df["Номер карты"].head())  # Убедитесь, что звёздочки исчезли
-    # print(filtered_df["Номер карты"].isna().sum())
-    top_5 = get_top_5_transactions(filtered_df)
-    print(top_5)
-    currency_rates = get_currency(end_date)
-    print(currency_rates)
+def get_value_stocks(end_date):
+    """Получение стоимости акций из S&P500"""
+    with open('../user_settings.json', 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    stocks: list = data["user_stocks"]
+    symbols = ",".join(stocks)
+    api_key = API_KEY_stocks
+    url = f'https://api.twelvedata.com/price?symbol={symbols}&interval=1day&apikey={api_key}'
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        if not data.get("success"):
+            raise ValueError(f"API вернул ошибку: {data.get('error', 'unknown')}")
+        prices = data["price"]
+        stock_prices = []
+        for stock, price in prices.items():
+            stock_prices.append({
+                "stock": stock,
+                "price": price
+            })
+        return stock_prices
+
+    except requests.exceptions.RequestException as e:
+        print(f"Ошибка запроса к API: {e}")
+        return {"stock_prices": []}
+
+    except (KeyError, ValueError, ZeroDivisionError) as e:
+        print(f"Ошибка обработки данных: {e}")
+        return {"stock_prices": []}
+
+# if __name__ == '__main__':
+#     stocks = get_value_stoks('2021-10-11 11:11:11')
+#     print(stocks)
+#
+
+def create_json(data:dict):
+    """Создание JSON-ответа"""
+
+    with open('../data/data.json', 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+

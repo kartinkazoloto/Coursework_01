@@ -4,7 +4,7 @@ from src.utils import read_xlsx, get_last_digits, filtered_df_to_period, parse_d
 
 # BASE_DIR = os.path.dirname(__file__)
 # PATH_TO_FILE = BASE_DIR + "/data/operations.xlsx"
-
+# , "AMZN", "GOOGL", "MSFT", "TSLA"]
 
 if __name__ == "__main__":
     # Тестовые вызовы
