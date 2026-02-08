@@ -1,10 +1,10 @@
 import json
-import os
+import logging
 from datetime import datetime
 from pathlib import Path
 
-import logging
 import pandas as pd
+
 log_path = Path(__file__).parent / "../logs/log_utils.log"
 log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -41,16 +41,14 @@ def filtered_df_to_period(df: pd.DataFrame, start_date: str, end_date: str) -> p
     """Фильтр датафрейма по диапазону дат"""
     start_date = pd.to_datetime(start_date, dayfirst=True)
     end_date = pd.to_datetime(end_date, dayfirst=True)
-    df['Дата операции'] = pd.to_datetime(df['Дата операции'], dayfirst=True, errors='coerce')
+    df["Дата операции"] = pd.to_datetime(df["Дата операции"], dayfirst=True, errors="coerce")
 
-    filtered_df = df.loc[(df['Дата операции'] >= start_date) & (df['Дата операции'] <= end_date)]
+    filtered_df = df.loc[(df["Дата операции"] >= start_date) & (df["Дата операции"] <= end_date)]
     return filtered_df
 
 
-def create_json(data:dict, path_file):
+def create_json(data: dict, path_file):
     """Создание JSON-ответа"""
 
-    with open(path_file, 'w', encoding='utf-8') as f:
+    with open(path_file, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-
-

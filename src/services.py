@@ -1,9 +1,9 @@
-import re
 import logging
-import pandas as pd
 import os
+import re
 from pathlib import Path
-from src.utils import read_xlsx, create_json
+
+import pandas as pd
 
 PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
 log_path = Path(__file__).parent / "../logs/log_services.log"
@@ -24,9 +24,10 @@ def simple_search(df: pd.DataFrame, word: str) -> dict:
         logger.info("Нет слова для поиска")
         return []
 
-    pattern = r'\b(' + '|'.join(word for word in words) + r')\b'
+    pattern = r"\b(" + "|".join(word for word in words) + r")\b"
     filtered_df = df[
-        df['Описание'].str.contains(pattern, flags=re.IGNORECASE, na=False) |
-        df['Категория'].str.contains(pattern, flags=re.IGNORECASE, na=False)].copy()
+        df["Описание"].str.contains(pattern, flags=re.IGNORECASE, na=False)
+        | df["Категория"].str.contains(pattern, flags=re.IGNORECASE, na=False)
+    ].copy()
     logger.info("Поиск успешно завершен")
-    return filtered_df.to_dict('records')
+    return filtered_df.to_dict("records")

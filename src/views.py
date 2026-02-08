@@ -1,10 +1,11 @@
 import json
+import logging
 import os
 from datetime import datetime
-import logging
-import requests
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
+import requests
 from dotenv import load_dotenv
 
 PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
@@ -45,57 +46,56 @@ def get_greeting_by_time(input_time: str) -> str:
 def get_total_spent(filtered_df: pd.DataFrame) -> list[dict]:
     """Сумма операций по карте за период"""
     filtered_df = filtered_df[filtered_df["Статус"].str.lower() != "failed"].copy()
-    filtered_df = filtered_df.dropna(subset=['Номер карты'])
+    filtered_df = filtered_df.dropna(subset=["Номер карты"])
     filtered_df["Номер карты"] = filtered_df["Номер карты"].str.replace("*", "", regex=False).map(str)
     filtered_df["Сумма операции с округлением"] = filtered_df["Сумма операции с округлением"].map(float).fillna(0.00)
     filtered_df["Кэшбэк"] = filtered_df["Кэшбэк"].map(float).fillna(0.00)
-    grouped = filtered_df.groupby("Номер карты").agg(
-        {
-            "Сумма операции с округлением": "sum",
-            "Кэшбэк": "sum"
-        }
-    ).round(2).rename(columns={
-        "Сумма операции с округлением": "total_spent",
-        "Кэшбэк": "cashback",
-        "Номер карты": "last_digits"
-    })
+    grouped = (
+        filtered_df.groupby("Номер карты")
+        .agg({"Сумма операции с округлением": "sum", "Кэшбэк": "sum"})
+        .round(2)
+        .rename(
+            columns={"Сумма операции с округлением": "total_spent", "Кэшбэк": "cashback", "Номер карты": "last_digits"}
+        )
+    )
     return grouped.to_dict("records")
 
 
 def get_top_5_transactions(filtered_df: pd.DataFrame) -> list[dict]:
     """Топ‑5 транзакций по сумме платежа."""
-    if filtered_df['Дата операции'].dtype == 'object':  # если это строки
-        filtered_df['Дата операции'] = pd.to_datetime(filtered_df['Дата операции'])
+    if filtered_df["Дата операции"].dtype == "object":  # если это строки
+        filtered_df["Дата операции"] = pd.to_datetime(filtered_df["Дата операции"])
 
-
-    top_5 = filtered_df.sort_values(by='Сумма операции с округлением', ascending=False).head(5)
+    top_5 = filtered_df.sort_values(by="Сумма операции с округлением", ascending=False).head(5)
     result = []
     for _, row in top_5.iterrows():
-        result.append({
-            "date": row['Дата операции'].strftime('%d.%m.%Y'),
-            "amount": round(float(row['Сумма операции с округлением']), 2),
-            "category": str(row['Категория']) if pd.notna(row['Категория']) else "",
-            "description": str(row['Описание']) if pd.notna(row['Описание']) else ""
-        })
+        result.append(
+            {
+                "date": row["Дата операции"].strftime("%d.%m.%Y"),
+                "amount": round(float(row["Сумма операции с округлением"]), 2),
+                "category": str(row["Категория"]) if pd.notna(row["Категория"]) else "",
+                "description": str(row["Описание"]) if pd.notna(row["Описание"]) else "",
+            }
+        )
     return result
 
 
-def get_currency() -> dict:
+def get_currency() -> list[dict]:
     """Получение курса валют"""
-    with open('../user_settings.json', 'r', encoding='utf-8') as f:
+    with open("user_settings.json", "r", encoding="utf-8") as f:
         data = json.load(f)
     currency_code = data["user_currencies"]
     symbols = ",".join(currency_code)
     url = f"https://api.apilayer.com/exchangerates_data/latest?symbols={symbols}&base=RUB"
     headers = {"apikey": API_KEY_Apilayer}
     try:
-        logger.info(f'Отправка GET-request для {symbols} на https://api.apilayer.com...')
+        logger.info(f"Отправка GET-request для {symbols} на https://api.apilayer.com...")
         response = requests.get(url, headers=headers)
-        logger.info(f'Запрос выполнен успешно. Код состояния: {response.status_code}')
+        logger.info(f"Запрос выполнен успешно. Код состояния: {response.status_code}")
         response.raise_for_status()
         if response.status_code != 200:
-            logger.error(f'API вернул код состояния: {response.status_code} для валюты {symbols}')
-            return None
+            logger.error(f"API вернул код состояния: {response.status_code} для валюты {symbols}")
+            return []
         data = response.json()
         if not data.get("success"):
             raise ValueError(f"API вернул ошибку: {data.get('error', 'unknown')}")
@@ -103,38 +103,35 @@ def get_currency() -> dict:
         currency_rates = []
         for currency, rate in rates.items():
             rub_per_unit = round(1 / rate, 2)
-            currency_rates.append({
-                "currency": currency,
-                "rate": rub_per_unit
-            })
+            currency_rates.append({"currency": currency, "rate": rub_per_unit})
 
         return currency_rates
 
     except requests.exceptions.RequestException as e:
         logger.error(f"Ошибка запроса к API: {e}")
-        return {"currency_rates": []}
+        return []
 
     except (KeyError, ValueError, ZeroDivisionError) as e:
         logger.error(f"Ошибка обработки данных - {e}")
-        return {"currency_rates": []}
+        return []
 
 
-def get_value_stocks():
+def get_value_stocks() -> list[dict]:
     """Получение стоимости акций из S&P500"""
-    with open('../user_settings.json', 'r', encoding='utf-8') as f:
+    with open("user_settings.json", "r", encoding="utf-8") as f:
         data = json.load(f)
     stocks: list = data["user_stocks"]
     symbols = ",".join(stocks)
     url = f'https://api.twelvedata.com/time_series?symbol={symbols}&interval=1day&format=JSON"'
     headers = {"apikey": API_KEY_twelvedata}
     try:
-        logger.info(f'Отправка GET-request для {symbols} на https://api.twelvedata.com...')
+        logger.info(f"Отправка GET-request для {symbols} на https://api.twelvedata.com...")
         response = requests.get(url, headers=headers, timeout=10)
-        logger.info(f'Запрос выполнен успешно. Код состояния: {response.status_code}')
+        logger.info(f"Запрос выполнен успешно. Код состояния: {response.status_code}")
         response.raise_for_status()
         if response.status_code != 200:
-            logger.error(f'API вернул код состояния: {response.status_code} для валюты {symbols}')
-            return None
+            logger.error(f"API вернул код состояния: {response.status_code} для валюты {symbols}")
+            return []
         data = response.json()
         if not data.get("success"):
             raise ValueError(f"API вернул ошибку: {data.get('error', 'unknown')}")
