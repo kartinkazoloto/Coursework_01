@@ -6,7 +6,7 @@ from pathlib import Path
 from src.utils import read_xlsx, create_json
 
 PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
-log_path = Path(__file__).parent / "../logs/log_utils.log"
+log_path = Path(__file__).parent / "../logs/log_services.log"
 log_path.parent.mkdir(parents=True, exist_ok=True)
 
 logger = logging.getLogger(__name__)
@@ -30,14 +30,3 @@ def simple_search(df: pd.DataFrame, word: str) -> dict:
         df['Категория'].str.contains(pattern, flags=re.IGNORECASE, na=False)].copy()
     logger.info("Поиск успешно завершен")
     return filtered_df.to_dict('records')
-
-
-if __name__ == '__main__':
-    print("Введите ключевое слово для поиска: ")
-    word = input()
-
-    xls = read_xlsx(PATH_TO_FILE)
-    search = simple_search(xls, word)
-
-    create_json(search, path_file="../data/search.json")
-    logger.info("JSON успешно сохранён в ../data/search.json")

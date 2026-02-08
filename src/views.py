@@ -5,15 +5,14 @@ import logging
 import requests
 import pandas as pd
 from pathlib import Path
-from src.utils import (read_xlsx, parse_datetime, filtered_df_to_period, create_json)
 from dotenv import load_dotenv
 
 PATH_TO_FILE = os.path.join("..", "data", "operations.xlsx")
 load_dotenv("../.env")
-API_KEY_Apilayer = os.getenv("API_KEY")
-API_KEY_twelvedata = os.getenv("API_KEY_stocks")
+API_KEY_Apilayer = os.getenv("API_KEY_Apilayer")
+API_KEY_twelvedata = os.getenv("API_KEY_twelvedata")
 
-log_path = Path(__file__).parent / "../logs/log_utils.log"
+log_path = Path(__file__).parent / "../logs/log_views.log"
 log_path.parent.mkdir(parents=True, exist_ok=True)
 
 logger = logging.getLogger(__name__)
@@ -152,38 +151,8 @@ def get_value_stocks():
         return []
 
 
-if __name__ == '__main__':
-    # print("Введите дату в формате YYYY-MM-DD HH:MM:SS: ")
-    # end_date = input()
-    #
-    # greeting = get_greeting_by_time(end_date)
-    #
-    # xls = read_xlsx(PATH_TO_FILE)
-    #
-    # start_date, end_date = parse_datetime(end_date)
-    #
-    # filtered_df = filtered_df_to_period(xls, start_date, end_date)
-    #
-    # last_digits = get_total_spent(filtered_df)
-    #
-    # top_5 = get_top_5_transactions(filtered_df)
-    #
-    # currency_rates = get_currency(end_date)
+# if __name__ == '__main__':
 
-    stock_prices = get_value_stocks()
-
-    # data = {"greeting": greeting,
-    #         "cards": last_digits,
-    #         "top_transactions": top_5,
-    #         "currency_rates": currency_rates,
-    #         "stock_prices": stock_prices
-    #         }
-    data = {
-            "stock_prices": stock_prices
-            }
-
-    create_json(data, path_file="../data/data.json")
-    print("JSON успешно сохранён в ../data/data.json")
 
 # {
 # 	"AAPL": {
