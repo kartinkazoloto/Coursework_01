@@ -5,7 +5,6 @@ import os
 
 
 
-
 def test_simple_search():
     test_df = pd.DataFrame({
         "Описание": [
